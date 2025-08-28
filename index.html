@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Gastos Compartidos</title>
+    <!-- Incluye Tailwind CSS desde CDN para estilos modernos y responsivos -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Personaliza la fuente Inter para una mejor legibilidad */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Fondo gris claro */
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; /* Alinea al inicio para que el contenido fluya hacia abajo */
+            min-height: 100vh;
+            padding: 2rem 0; /* Espaciado vertical para el contenido */
+        }
+        .container {
+            max-width: 900px; /* Ancho máximo del contenedor principal */
+            width: 95%; /* Ocupa casi todo el ancho disponible */
+        }
+        /* Estilos específicos para la sección de resultados */
+        .results-section {
+            background-color: #ffffff; /* Fondo blanco */
+            border-radius: 1rem; /* Bordes redondeados */
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); /* Sombra sutil */
+            padding: 1.5rem;
+        }
+        .summary-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid #e5e7eb; /* Línea divisoria suave */
+        }
+        .summary-item:last-child {
+            border-bottom: none; /* No hay línea en el último elemento */
+        }
+        .payment-suggestion {
+            background-color: #f0fdf4; /* Fondo verde claro */
+            border-left: 4px solid #10b981; /* Borde izquierdo verde */
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        /* Oculta la sección de PayPal/TropiPay inicialmente */
+        #payment-options {
+            display: none;
+            margin-top: 1.5rem;
+        }
+
+        /* Estilos para el modal personalizado */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            max-width: 400px;
+            width: 90%;
+            text-align: center;
+            transform: translateY(-20px);
+            transition: transform 0.3s ease;
+        }
+        .modal-overlay.active .modal-content {
+            transform: translateY(0);
+        }
+        .modal-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="container bg-white rounded-xl shadow-lg p-6 md:p-8 space-y-8">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">Calculadora de Gastos Compartidos 💸</h1>
+
+        <!-- Sección de Participantes -->
+        <div class="p-5 border border-gray-200 rounded-lg shadow-sm">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">1. Participantes</h2>
+            <div class="flex flex-col sm:flex-row gap-4 mb-4">
+                <input type="text" id="participantName" placeholder="Nombre del participante"
+                       class="flex-grow p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button id="addParticipantBtn"
+                        class="bg-blue-600 text-white p-3 rounded-lg hover:bg-blue-700 transition duration-300 ease-in-out flex-shrink-0">
+                    Añadir Participante
+                </button>
+            </div>
+            <div id="participantList" class="space-y-2">
+                <!-- Los participantes se añadirán aquí -->
+                <p class="text-gray-500 text-sm">Añade los nombres de las personas que compartirán los gastos.</p>
+            </div>
+        </div>
+
+        <!-- Sección de Gastos -->
+        <div class="p-5 border border-gray-200 rounded-lg shadow-sm">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">2. Gastos</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <input type="text" id="expenseDescription" placeholder="Descripción del gasto"
+                       class="p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 col-span-1 md:col-span-1">
+                <input type="number" id="expenseAmount" placeholder="Monto" min="0" step="0.01"
+                       class="p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 col-span-1 md:col-span-1">
+                <select id="paidBy"
+                        class="p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 col-span-1 md:col-span-1">
+                    <option value="">¿Quién pagó?</option>
+                </select>
+            </div>
+            <div class="flex justify-end mb-4">
+                 <button id="addExpenseBtn"
+                        class="bg-green-600 text-white p-3 rounded-lg hover:bg-green-700 transition duration-300 ease-in-out w-full sm:w-auto">
+                    Añadir Gasto
+                </button>
+            </div>
+            <div id="expenseList" class="space-y-2">
+                <!-- Los gastos se añadirán aquí -->
+                <p class="text-gray-500 text-sm">Registra cada gasto, quién lo pagó y el monto.</p>
+            </div>
+        </div>
+
+        <!-- Botón para calcular -->
+        <div class="text-center">
+            <button id="calculateBtn"
+                    class="bg-purple-600 text-white text-lg font-bold p-4 rounded-lg hover:bg-purple-700 transition duration-300 ease-in-out w-full md:w-1/2 mx-auto">
+                Calcular Cuentas
+            </button>
+        </div>
+
+        <!-- Sección de Resultados (inicialmente oculta) -->
+        <div id="resultsSection" class="results-section hidden">
+            <h2 class="text-2xl font-bold text-gray-800 mb-5 text-center">Resultados del Cálculo</h2>
+
+            <!-- Resumen por persona -->
+            <div class="mb-6">
+                <h3 class="text-xl font-semibold text-gray-700 mb-3 border-b pb-2">Resumen por Participante:</h3>
+                <div id="summaryOutput" class="space-y-1">
+                    <!-- El resumen por persona se mostrará aquí -->
+                </div>
+            </div>
+
+            <!-- Sugerencias de pagos -->
+            <div>
+                <h3 class="text-xl font-semibold text-gray-700 mb-3 border-b pb-2">Quién Paga a Quién:</h3>
+                <div id="paymentsOutput" class="space-y-2">
+                    <!-- Las sugerencias de pago se mostrarán aquí -->
+                </div>
+            </div>
+
+            <!-- Opciones de pago (inicialmente ocultas) -->
+            <div id="payment-options" class="flex flex-col items-center p-6 border border-gray-300 rounded-lg bg-gray-50">
+                <p class="text-lg text-gray-700 mb-4 text-center">
+                    ¿Te fue útil la calculadora? ¡Considera apoyar el proyecto con una pequeña donación! 🙏
+                </p>
+                <div class="flex flex-col sm:flex-row gap-4">
+                    <!-- Botón de PayPal (ejemplo, tendrías que configurarlo en tu cuenta de PayPal) -->
+                    <form action="https://paypal.me/oscarluis1990" method="post" target="_top">
+                        <input type="hidden" name="cmd" value="_s-xclick" />
+                        <input type="hidden" name="hosted_button_id" value="TU_ID_DE_BOTON_PAYPAL" /> <!-- Reemplaza con tu ID -->
+                        <input type="hidden" name="currency_code" value="USD" />
+                        <button type="submit"
+                                class="bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg shadow-md hover:bg-blue-800 transition duration-300 flex items-center justify-center gap-2">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M18.8 3.2H5.2c-1.76 0-3.2 1.44-3.2 3.2v11.2c0 1.76 1.44 3.2 3.2 3.2h13.6c1.76 0 3.2-1.44 3.2-3.2V6.4c0-1.76-1.44-3.2-3.2-3.2zm-12 11.6c0 .44-.36.8-.8.8H4.4c-.44 0-.8-.36-.8-.8V8.4c0-.44.36-.8.8-.8h1.6c.44 0 .8.36.8.8v6.4zm3.6-.4c0-.66.54-1.2 1.2-1.2h3.2c.66 0 1.2.54 1.2 1.2v.8c0 .66-.54 1.2-1.2 1.2H10.8c-.66 0-1.2-.54-1.2-1.2v-.8zm5.2 0c0-.66.54-1.2 1.2-1.2h1.6c.44 0 .8.36.8.8v.8c0 .66-.54 1.2-1.2 1.2h-1.6c-.66 0-1.2-.54-1.2-1.2v-.8z"/>
+                            </svg>
+                            Donar con PayPal
+                        </button>
+                    </form>
+
+                    <!-- Botón de TropiPay (ejemplo, consulta la documentación de TropiPay para la integración) -->
+                    <button id="tropipayBtn"
+                            class="bg-indigo-600 text-white font-semibold py-3 px-6 rounded-lg shadow-md hover:bg-indigo-700 transition duration-300 flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm-1 15v-5H8l4-7v5h3l-4 7z"/>
+                        </svg>
+                        Donar con TropiPay
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Personalizado -->
+    <div id="customModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3 id="modalTitle" class="text-xl font-semibold text-gray-800 mb-3"></h3>
+            <p id="modalMessage" class="text-gray-700 mb-4"></p>
+            <div class="modal-buttons">
+                <button id="modalConfirmBtn"
+                        class="bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition duration-300 ease-in-out hidden">
+                    Confirmar
+                </button>
+                <button id="modalCloseBtn"
+                        class="bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 transition duration-300 ease-in-out">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Array para almacenar los participantes
+        let participants = [];
+        // Array para almacenar los gastos
+        let expenses = [];
+
+        // Referencias a elementos del DOM
+        const participantNameInput = document.getElementById('participantName');
+        const addParticipantBtn = document.getElementById('addParticipantBtn');
+        const participantListDiv = document.getElementById('participantList');
+        const expenseDescriptionInput = document.getElementById('expenseDescription');
+        const expenseAmountInput = document.getElementById('expenseAmount');
+        const paidBySelect = document.getElementById('paidBy');
+        const addExpenseBtn = document.getElementById('addExpenseBtn');
+        const expenseListDiv = document.getElementById('expenseList');
+        const calculateBtn = document.getElementById('calculateBtn');
+        const resultsSection = document.getElementById('resultsSection');
+        const summaryOutputDiv = document.getElementById('summaryOutput'); // ¡CORREGIDO AQUÍ!
+        const paymentsOutputDiv = document.getElementById('paymentsOutput');
+        const paymentOptionsDiv = document.getElementById('payment-options');
+
+        // Referencias del modal
+        const customModal = document.getElementById('customModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalMessage = document.getElementById('modalMessage');
+        const modalConfirmBtn = document.getElementById('modalConfirmBtn');
+        const modalCloseBtn = document.getElementById('modalCloseBtn');
+
+        let modalCallback = null; // Para manejar la respuesta de confirmación del modal
+
+        /**
+         * Muestra un modal personalizado.
+         * @param {string} title - El título del modal.
+         * @param {string} message - El mensaje del modal.
+         * @param {boolean} isConfirm - Si el modal es de confirmación (true) o solo informativo (false).
+         * @param {function} callback - Función a ejecutar si se confirma (solo para isConfirm = true).
+         */
+        function showModal(title, message, isConfirm = false, callback = null) {
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            customModal.classList.add('active');
+
+            if (isConfirm) {
+                modalConfirmBtn.classList.remove('hidden');
+                modalCallback = callback;
+                modalConfirmBtn.onclick = () => {
+                    modalCallback(true);
+                    hideModal();
+                };
+                modalCloseBtn.textContent = 'Cancelar';
+            } else {
+                modalConfirmBtn.classList.add('hidden');
+                modalCallback = null;
+                modalCloseBtn.textContent = 'Cerrar';
+            }
+            modalCloseBtn.onclick = () => {
+                if (isConfirm && modalCallback) modalCallback(false); // Ejecuta callback con false si es confirm y se cancela
+                hideModal();
+            };
+        }
+
+        /**
+         * Oculta el modal personalizado.
+         */
+        function hideModal() {
+            customModal.classList.remove('active');
+            modalConfirmBtn.onclick = null;
+            modalCloseBtn.onclick = null;
+        }
+
+
+        /**
+         * Añade un nuevo participante a la lista.
+         */
+        addParticipantBtn.addEventListener('click', () => {
+            const name = participantNameInput.value.trim();
+            if (name && !participants.includes(name)) {
+                participants.push(name);
+                renderParticipants();
+                updatePaidBySelect();
+                participantNameInput.value = '';
+            } else if (name && participants.includes(name)) {
+                showModal('Participante Duplicado', '¡Este participante ya existe! Por favor, elige un nombre diferente.', false);
+            } else {
+                showModal('Entrada Inválida', 'Por favor, ingresa un nombre para el participante.', false);
+            }
+        });
+
+        /**
+         * Renderiza la lista de participantes en el DOM.
+         */
+        function renderParticipants() {
+            participantListDiv.innerHTML = '';
+            if (participants.length === 0) {
+                participantListDiv.innerHTML = '<p class="text-gray-500 text-sm">Añade los nombres de las personas que compartirán los gastos.</p>';
+                return;
+            }
+            participants.forEach((name, index) => {
+                const participantItem = document.createElement('div');
+                participantItem.className = 'flex items-center justify-between bg-blue-50 p-3 rounded-lg';
+                participantItem.innerHTML = `
+                    <span class="font-medium text-gray-700">${name}</span>
+                    <button data-index="${index}" class="remove-participant-btn text-red-500 hover:text-red-700 text-sm">
+                        Eliminar
+                    </button>
+                `;
+                participantListDiv.appendChild(participantItem);
+            });
+            // Añade event listeners para los botones de eliminar
+            document.querySelectorAll('.remove-participant-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const indexToRemove = parseInt(e.target.dataset.index);
+                    const nameToRemove = participants[indexToRemove];
+
+                    // Confirmar si el participante tiene gastos asociados
+                    const hasExpenses = expenses.some(expense => expense.paidBy === nameToRemove);
+                    if (hasExpenses) {
+                        showModal(
+                            'Confirmar Eliminación',
+                            `"${nameToRemove}" pagó algunos gastos. ¿Estás seguro de que quieres eliminarlo/a? Se borrarán sus gastos.`,
+                            true,
+                            (confirmed) => {
+                                if (confirmed) {
+                                    // Eliminar gastos asociados al participante
+                                    expenses = expenses.filter(expense => expense.paidBy !== nameToRemove);
+                                    renderExpenses();
+                                    // Eliminar participante
+                                    participants.splice(indexToRemove, 1);
+                                    renderParticipants();
+                                    updatePaidBySelect();
+                                }
+                            }
+                        );
+                    } else {
+                        showModal(
+                            'Confirmar Eliminación',
+                            `¿Estás seguro de que quieres eliminar a "${nameToRemove}"?`,
+                            true,
+                            (confirmed) => {
+                                if (confirmed) {
+                                    // Eliminar participante
+                                    participants.splice(indexToRemove, 1);
+                                    renderParticipants();
+                                    updatePaidBySelect();
+                                }
+                            }
+                        );
+                    }
+                });
+            });
+        }
+
+        /**
+         * Actualiza el selector de 'Quién pagó' con los participantes actuales.
+         */
+        function updatePaidBySelect() {
+            paidBySelect.innerHTML = '<option value="">¿Quién pagó?</option>';
+            participants.forEach(name => {
+                const option = document.createElement('option');
+                option.value = name;
+                option.textContent = name;
+                paidBySelect.appendChild(option);
+            });
+        }
+
+        /**
+         * Añade un nuevo gasto a la lista.
+         */
+        addExpenseBtn.addEventListener('click', () => {
+            const description = expenseDescriptionInput.value.trim();
+            const amount = parseFloat(expenseAmountInput.value);
+            const paidBy = paidBySelect.value;
+
+            if (!description) {
+                showModal('Entrada Inválida', 'Por favor, ingresa una descripción para el gasto.', false);
+                return;
+            }
+            if (isNaN(amount) || amount <= 0) {
+                showModal('Entrada Inválida', 'Por favor, ingresa un monto válido (mayor que 0) para el gasto.', false);
+                return;
+            }
+            if (!paidBy) {
+                showModal('Entrada Inválida', 'Por favor, selecciona quién pagó el gasto.', false);
+                return;
+            }
+            if (!participants.includes(paidBy)) {
+                showModal('Error de Participante', 'El pagador seleccionado no es un participante válido.', false);
+                return;
+            }
+
+            expenses.push({ description, amount, paidBy });
+            renderExpenses();
+            expenseDescriptionInput.value = '';
+            expenseAmountInput.value = '';
+            paidBySelect.value = ''; // Resetea el selector
+        });
+
+        /**
+         * Renderiza la lista de gastos en el DOM.
+         */
+        function renderExpenses() {
+            expenseListDiv.innerHTML = '';
+            if (expenses.length === 0) {
+                expenseListDiv.innerHTML = '<p class="text-gray-500 text-sm">Registra cada gasto, quién lo pagó y el monto.</p>';
+                return;
+            }
+            expenses.forEach((expense, index) => {
+                const expenseItem = document.createElement('div');
+                expenseItem.className = 'flex items-center justify-between bg-green-50 p-3 rounded-lg';
+                expenseItem.innerHTML = `
+                    <span class="font-medium text-gray-700">${expense.description} - ${expense.paidBy}: <span class="text-green-700 font-bold">$${expense.amount.toFixed(2)}</span></span>
+                    <button data-index="${index}" class="remove-expense-btn text-red-500 hover:text-red-700 text-sm">
+                        Eliminar
+                    </button>
+                `;
+                expenseListDiv.appendChild(expenseItem);
+            });
+            // Añade event listeners para los botones de eliminar
+            document.querySelectorAll('.remove-expense-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    showModal(
+                        'Confirmar Eliminación',
+                        '¿Estás seguro de que quieres eliminar este gasto?',
+                        true,
+                        (confirmed) => {
+                            if (confirmed) {
+                                const indexToRemove = parseInt(e.target.dataset.index);
+                                expenses.splice(indexToRemove, 1);
+                                renderExpenses();
+                            }
+                        }
+                    );
+                });
+            });
+        }
+
+        /**
+         * Calcula las deudas y pagos entre los participantes.
+         */
+        calculateBtn.addEventListener('click', () => {
+            if (participants.length < 2) {
+                showModal('Error de Cálculo', 'Necesitas al menos dos participantes para calcular los gastos.', false);
+                return;
+            }
+            if (expenses.length === 0) {
+                showModal('Error de Cálculo', 'No hay gastos registrados para calcular.', false);
+                return;
+            }
+
+            // Oculta la sección de PayPal/TropiPay inicialmente
+            paymentOptionsDiv.style.display = 'none';
+
+            // Calcula el total pagado por cada persona y el total general
+            const totalPaid = {};
+            let grandTotal = 0;
+
+            participants.forEach(p => totalPaid[p] = 0); // Inicializa los totales pagados
+            expenses.forEach(expense => {
+                totalPaid[expense.paidBy] += expense.amount;
+                grandTotal += expense.amount;
+            });
+
+            const averageShare = grandTotal / participants.length;
+
+            // Calcula el balance de cada persona (lo que debería haber pagado vs lo que pagó)
+            const balances = {};
+            participants.forEach(p => {
+                balances[p] = totalPaid[p] - averageShare;
+            });
+
+            renderSummary(balances, averageShare, totalPaid); // Pasa totalPaid a renderSummary
+            calculatePayments(balances);
+            resultsSection.classList.remove('hidden'); // Muestra la sección de resultados
+        });
+
+        /**
+         * Muestra el resumen de lo pagado y lo que cada uno debería haber pagado.
+         * @param {Object.<string, number>} balances - Objeto con el balance de cada participante.
+         * @param {number} averageShare - El monto promedio que cada persona debería pagar.
+         * @param {Object.<string, number>} totalPaid - Objeto con el total pagado por cada participante.
+         */
+        function renderSummary(balances, averageShare, totalPaid) {
+            summaryOutputDiv.innerHTML = `
+                <div class="summary-item bg-gray-50 font-bold px-3 py-2 rounded-md">
+                    <span>Gasto total:</span>
+                    <span>$${(expenses.reduce((sum, e) => sum + e.amount, 0)).toFixed(2)}</span>
+                </div>
+                <div class="summary-item bg-gray-50 font-bold px-3 py-2 rounded-md mb-2">
+                    <span>Cada uno debería pagar:</span>
+                    <span>$${averageShare.toFixed(2)}</span>
+                </div>
+            `;
+            participants.forEach(p => {
+                const item = document.createElement('div');
+                item.className = 'summary-item';
+                item.innerHTML = `
+                    <span>${p} pagó:</span>
+                    <span class="${balances[p] >= 0 ? 'text-green-600' : 'text-red-600'}">
+                        $${(totalPaid[p] || 0).toFixed(2)}
+                        (${balances[p] >= 0 ? '+' : ''}${balances[p].toFixed(2)})
+                    </span>
+                `;
+                summaryOutputDiv.appendChild(item);
+            });
+        }
+
+        /**
+         * Determina los pagos mínimos necesarios para saldar las deudas.
+         * Algoritmo de minimización de transacciones.
+         * @param {Object.<string, number>} balances - Objeto con el balance de cada participante.
+         */
+        function calculatePayments(balances) {
+            paymentsOutputDiv.innerHTML = '';
+
+            const debtors = []; // Personas que deben dinero
+            const creditors = []; // Personas a las que se les debe dinero
+
+            for (const p in balances) {
+                if (balances[p] < 0) {
+                    debtors.push({ name: p, amount: -balances[p] }); // El monto es positivo, es lo que debe
+                } else if (balances[p] > 0) {
+                    creditors.push({ name: p, amount: balances[p] }); // El monto es positivo, es lo que se le debe
+                }
+            }
+
+            if (debtors.length === 0 && creditors.length === 0) {
+                paymentsOutputDiv.innerHTML = '<p class="text-gray-600 text-center text-lg">¡Todos están al día! 🎉</p>';
+                paymentOptionsDiv.style.display = 'block'; // Mostrar opciones de pago si no hay deudas
+                return;
+            }
+
+            // Ordena para optimizar los pagos (deudor con más deuda, acreedor con más crédito)
+            debtors.sort((a, b) => b.amount - a.amount);
+            creditors.sort((a, b) => b.amount - a.amount);
+
+            let debtorIdx = 0;
+            let creditorIdx = 0;
+
+            while (debtorIdx < debtors.length && creditorIdx < creditors.length) {
+                const debtor = debtors[debtorIdx];
+                const creditor = creditors[creditorIdx];
+
+                const paymentAmount = Math.min(debtor.amount, creditor.amount);
+
+                if (paymentAmount > 0.01) { // Asegura que el pago sea significativo
+                    const paymentSuggestion = document.createElement('div');
+                    paymentSuggestion.className = 'payment-suggestion';
+                    paymentSuggestion.innerHTML = `
+                        <svg class="w-6 h-6 text-green-600" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M9 12l2 2 4-4m5.66 3.66L12 18.32 4.34 10.66A8 8 0 1112 4a8 8 0 018 8z"/>
+                        </svg>
+                        <p class="text-green-800">
+                            <strong>${debtor.name}</strong> debería pagar <strong>$${paymentAmount.toFixed(2)}</strong> a <strong>${creditor.name}</strong>.
+                        </p>
+                    `;
+                    paymentsOutputDiv.appendChild(paymentSuggestion);
+                }
+
+                debtor.amount -= paymentAmount;
+                creditor.amount -= paymentAmount;
+
+                if (debtor.amount <= 0.01) { // Si el deudor ha pagado todo o casi todo
+                    debtorIdx++;
+                }
+                if (creditor.amount <= 0.01) { // Si el acreedor ha recibido todo o casi todo
+                    creditorIdx++;
+                }
+            }
+            paymentOptionsDiv.style.display = 'block'; // Mostrar opciones de pago después del cálculo
+        }
+
+        // Inicializar la interfaz al cargar la página
+        renderParticipants();
+        renderExpenses();
+
+        // Manejador del botón TropiPay (ejemplo: podrías abrir una ventana de pago)
+        tropipayBtn.addEventListener('click', () => {
+            showModal('Integración con TropiPay', 'Aquí se abriría la pasarela de pago de TropiPay. Necesitarías configurar esto con su API.', false);
+            // Ejemplo de cómo podrías redirigir o abrir una ventana modal
+            // window.open('https://tropipay.com/pay?amount=1.00&concept=Donacion&currency=USD', '_blank');
+            window.open('https://tppay.me/md0lk0p3?amount=1.00&concept=Donacion&currency=USD', '_blank');
+        });
+
+    </script>
+</body>
+</html>
